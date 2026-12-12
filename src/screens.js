@@ -6,7 +6,9 @@ import { html, button, racerCard } from './ui.js';
 export const PLAYER_OPTIONS = [
  { playerCount: 2, racersPerRace: 2, title: '2인 · 2선수 변형', detail: '경주마다 각자 2명 출전 · 각자 8장 영입' },
  { playerCount: 3, racersPerRace: 2, title: '3인 · 2선수 변형', detail: '경주마다 각자 2명 출전 · 각자 8장 영입' },
- { playerCount: 4, racersPerRace: 1, title: '4인 · 일반', detail: '경주마다 각자 1명 출전 · 각자 4장 영입' }
+ { playerCount: 4, racersPerRace: 1, title: '4인 · 일반', detail: '경주마다 각자 1명 출전 · 각자 4장 영입' },
+ { playerCount: 5, racersPerRace: 1, title: '5인 · 일반', detail: '경주마다 각자 1명 출전 · 각자 4장 영입' },
+ { playerCount: 6, racersPerRace: 1, title: '6인 · 일반', detail: '경주마다 각자 1명 출전 · 각자 4장 영입' }
 ];
 
 function screen(className, title, ...children) {
@@ -35,7 +37,7 @@ export function modeScreen({ onSingle, onBack }) {
  multi.disabled = true;
  multi.append(html('small', '', '준비 중'));
  const single = button('싱글 플레이', onSingle, 'menu-button primary');
- single.append(html('small', '', '한 기기에서 돌아가며 진행'));
+ single.append(html('small', '', '나는 플레이어 1 · 나머지는 오토마'));
  menu.append(single, multi);
  return screen('mode-screen', '게임 방식', menu, backButton(onBack));
 }

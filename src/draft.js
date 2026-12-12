@@ -1,5 +1,5 @@
 import { RACERS } from './data/racers.js';
-import { html, button, playerName, shuffled, racerCard, PLAYER_COLORS } from './ui.js';
+import { html, button, playerName, isBot, shuffled, racerCard, PLAYER_COLORS } from './ui.js';
 
 // 각자 필요한 선수 수: 경주 4번 × 경주마다 출전 수
 export const RACE_COUNT = 4;
@@ -60,7 +60,7 @@ export function draftScreen(option, { onComplete, onBack }) {
   const active = state.complete ? null : state.order[state.pick];
   status.textContent = state.complete
    ? '드래프트 완료 · 각자 ' + cardsPerPlayer + '명 영입'
-   : playerName(active) + ' 선택 차례 · ' + (state.pick < playerCount ? '정방향' : '역방향');
+   : (isBot(active) ? playerName(active) + ' 고르는 중…' : '내 선택 차례') + ' · ' + (state.pick < playerCount ? '정방향' : '역방향');
   marketTitle.textContent = (state.round + 1) + ' / ' + roundCount + '차 공개 · ' + (cardsPerRound - state.pick) + '장 남음';
   players.replaceChildren(...state.hands.map((hand, index) => {
    const panel = html('article', 'draft-player');
@@ -71,7 +71,6 @@ export function draftScreen(option, { onComplete, onBack }) {
    const picks = html('ul', 'draft-picks');
    picks.append(...hand.map(racer => {
     const item = html('li', '', racer.name);
-    item.title = racer.description;
     return item;
    }));
    panel.append(head, picks);
@@ -90,8 +89,11 @@ export function draftScreen(option, { onComplete, onBack }) {
     color: card.owner === null ? undefined : PLAYER_COLORS[card.owner]
    });
    choice.type = 'button';
-   choice.disabled = card.owner !== null || state.complete;
-   if (card.owner !== null) choice.append(html('span', 'owner-tag', playerName(card.owner)));
+   choice.disabled = card.owner !== null || state.complete || isBot(active);
+   if (card.owner !== null) {
+    choice.classList.add('taken');
+    choice.append(html('span', 'owner-tag', playerName(card.owner)));
+   }
    choice.addEventListener('click', () => choose(card));
    return choice;
   }));
@@ -110,10 +112,21 @@ export function draftScreen(option, { onComplete, onBack }) {
   }
   render();
   if (state.complete) start.focus();
+  else if (isBot(state.order[state.pick])) botPick();
   else market.querySelector('button:not(:disabled)')?.focus();
+ }
+
+ // 오토마: 잠깐 뜸을 들인 뒤 남은 카드 중 하나를 무작위로 고른다.
+ function botPick() {
+  setTimeout(() => {
+   if (!section.isConnected || state.complete || !isBot(state.order[state.pick])) return;
+   const open = state.cards.filter(card => card.owner === null);
+   choose(open[Math.floor(Math.random() * open.length)]);
+  }, 650);
  }
 
  openRound(0);
  render();
+ if (isBot(state.order[0])) botPick();
  return section;
 }

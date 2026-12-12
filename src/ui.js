@@ -1,6 +1,6 @@
 import { assetUrl, imageAvailable } from './assets.js';
 
-export const PLAYER_COLORS = ['#739d6f', '#d77e4d', '#65a6c7', '#b58ac6'];
+export const PLAYER_COLORS = ['#739d6f', '#d77e4d', '#65a6c7', '#b58ac6', '#c9a944', '#d6708f'];
 
 export function html(tag, className, text) {
  const node = document.createElement(tag);
@@ -18,6 +18,16 @@ export function button(label, onClick, className = '') {
 
 export function playerName(index) {
  return '플레이어 ' + (index + 1);
+}
+
+// 싱글 플레이: 플레이어 1이 나, 나머지는 오토마(자동 진행).
+export const HUMAN = 0;
+export function isBot(index) {
+ return index !== HUMAN;
+}
+// 게임판에서만 쓰는 이름: 오토마는 (자동)을 붙인다.
+export function boardName(index) {
+ return playerName(index) + (isBot(index) ? ' (자동)' : '');
 }
 
 export function shuffled(items) {
@@ -47,17 +57,26 @@ export function racerPortrait(racer, color, className = 'portrait') {
  return box;
 }
 
-// 선수 카드 (블루아카이브 뱅 카드처럼): 그림이 카드 전체를 덮고, 이름 · 설명은 아래 띠에 겹쳐 그린다.
-// 그림이 없으면 플레이어 색 바탕에 이름 첫 글자를 크게 그린다. 글자 크기는 카드 폭(cqw) 기준.
+// 선수 카드: 네모난 카드에 위쪽 그림, 이름, 효과 설명.
+// 그림이 없으면 플레이어 색 바탕에 이름 첫 글자를 보여 준다.
 export function racerCard(racer, { color, tag = 'article', className = '' } = {}) {
  const card = html(tag, ('racer-card ' + className).trim());
  if (color) card.style.setProperty('--player', color);
- const art = racerPortrait(racer, color, 'card-art');
- const corner = html('span', 'card-corner', racer.name[0]);
- corner.setAttribute('aria-hidden', 'true');
- const band = html('div', 'card-band');
- band.append(html('strong', 'racer-card-name', racer.name), html('i', 'card-rule'), html('span', 'racer-card-text', racer.description));
- card.append(art, corner, band);
+ const body = html('div', 'card-body');
+ body.append(html('strong', 'racer-card-name', racer.name));
+ card.title = racer.name + (racer.description ? '\n' + racer.description : '');
+ card.append(racerPortrait(racer, color, 'card-art'), body);
+ // 효과 설명이 없으면 그림을 크게 보여 준다.
+ if (!racer.description) {
+  card.classList.add('no-text');
+  return card;
+ }
+ const text = html('span', 'racer-card-text', racer.description);
+ body.append(text);
+ // 설명이 다 들어가면 아래쪽 흐림을 끈다.
+ requestAnimationFrame(() => requestAnimationFrame(() => {
+  text.classList.toggle('fits', text.scrollHeight <= text.clientHeight + 1);
+ }));
  return card;
 }
 

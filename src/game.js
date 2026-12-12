@@ -1,7 +1,7 @@
-import { assetUrl, imageAvailable, TEST_MODE } from './assets.js';
+import { assetUrl, imageAvailable, loadSprite, TEST_MODE } from './assets.js';
 import { showDie, rollDie, preloadDice } from './dice.js';
 import { RACE_COUNT } from './draft.js';
-import { html, button, playerName, racerCard, racerPortrait, burst, PLAYER_COLORS } from './ui.js';
+import { html, button, playerName, boardName, isBot, shuffled, racerCard, racerPortrait, burst, PLAYER_COLORS, HUMAN } from './ui.js';
 
 // 결승 순서별 점수. 앞에서부터 1등, 2등이며, 이 수만큼 결승에 들어오면 경주가 끝난다.
 const PLACE_POINTS = [3, 1];
@@ -211,7 +211,7 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
   timers.forEach(clearTimeout);
   closeCardView();
   pageListeners.abort();
-  document.querySelectorAll('.column-overlay, .move-dice').forEach(node => node.remove());
+  document.querySelectorAll('.column-overlay, .pick-overlay, .move-dice').forEach(node => node.remove());
   next();
  }
 
@@ -235,11 +235,73 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
     const clipId = 'pawn-clip-' + key;
     const clip = svg('clipPath', { id: clipId }, parts.token);
     svg('circle', { cy: -71, r: 41 }, clip);
-    svg('image', { x: -41, y: -112, width: 82, height: 82, href: assetUrl(racer.image), 'clip-path': 'url(#' + clipId + ')', preserveAspectRatio: 'xMidYMid slice' }, parts.token);
+    svg('image', { x: -36, y: -107, width: 72, height: 72, href: assetUrl(racer.image), 'clip-path': 'url(#' + clipId + ')', preserveAspectRatio: 'xMidYMid meet' }, parts.token);
     parts['token-label'].setAttribute('visibility', 'hidden');
    });
-   return { player, racer, name: racer.name, color, key, ...parts, node, cell: 0, point: [0, 0] };
+   const pawn = { player, racer, name: racer.name, color, key, ...parts, node, cell: 0, point: [0, 0], facing: 1 };
+   // 움직이는 스프라이트가 있으면 둥근 표식 대신 받침 위에 세운다.
+   loadSprite(racer.sprite).then(atlas => {
+    if (!atlas || closed) return;
+    attachSprite(pawn, atlas);
+   });
+   return pawn;
   });
+ }
+
+ // ---------- 스프라이트 말 ----------
+ // 포켓로그 시트는 프레임마다 잘린 조각(frame)과 원래 칸 안의 자리(spriteSourceSize)를 갖는다.
+ // 프레임마다 작은 svg 창의 viewBox 를 시트 위 조각으로 옮겨 그린다.
+ const SPRITE_HEIGHT = 124;
+ const SPRITE_FPS = 24;
+ const animatedPawns = new Set();
+ let spriteTicker;
+
+ function attachSprite(pawn, atlas) {
+  const scale = SPRITE_HEIGHT / atlas.source.h;
+  const group = svg('g', { class: 'pawn-sprite' });
+  const view = svg('svg', { preserveAspectRatio: 'none', overflow: 'hidden' }, group);
+  svg('image', { width: atlas.size.w, height: atlas.size.h, href: atlas.url }, view);
+  pawn.token.replaceWith(group);
+  pawn.sprite = { atlas, scale, group, view, frame: -1, offset: Math.floor(Math.random() * atlas.frames.length) };
+  setFacing(pawn, pawn.facing);
+  drawSpriteFrame(pawn, 0);
+  animatedPawns.add(pawn);
+  if (!spriteTicker) spriteTicker = requestAnimationFrame(tickSprites);
+ }
+
+ function drawSpriteFrame(pawn, index) {
+  const { atlas, scale, view } = pawn.sprite;
+  if (pawn.sprite.frame === index) return;
+  pawn.sprite.frame = index;
+  const { frame, spriteSourceSize: inner } = atlas.frames[index];
+  // 받침(가운데 y = -13) 위에 발이 닿도록, 원래 칸의 아래 가운데를 기준으로 놓는다.
+  const left = -atlas.source.w * scale / 2;
+  const top = -6 - atlas.source.h * scale;
+  view.setAttribute('x', left + inner.x * scale);
+  view.setAttribute('y', top + inner.y * scale);
+  view.setAttribute('width', inner.w * scale);
+  view.setAttribute('height', inner.h * scale);
+  view.setAttribute('viewBox', [frame.x, frame.y, frame.w, frame.h].join(' '));
+ }
+
+ function tickSprites(time) {
+  if (closed) return;
+  const step = Math.floor(time / (1000 / SPRITE_FPS));
+  for (const pawn of animatedPawns) {
+   if (!pawn.node.isConnected) {
+    animatedPawns.delete(pawn);
+    continue;
+   }
+   const count = pawn.sprite.atlas.frames.length;
+   drawSpriteFrame(pawn, reducedMotion.matches ? 0 : (step + pawn.sprite.offset) % count);
+  }
+  spriteTicker = animatedPawns.size ? requestAnimationFrame(tickSprites) : undefined;
+ }
+
+ // 포켓로그 앞모습 스프라이트는 왼쪽을 본다. 오른쪽으로 갈 때는 좌우를 뒤집는다.
+ function setFacing(pawn, direction) {
+  pawn.facing = direction;
+  pawn.sprite?.group.setAttribute('transform', direction > 0 ? 'scale(-1 1)' : '');
  }
 
  function opponentsAt(racer, cell) {
@@ -393,10 +455,11 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
  function renderRoster() {
   closeCardView();
   playerRoster.style.setProperty('--slots', String(racersPerRace));
+  playerRoster.style.setProperty('--players', String(playerCount));
   rosterCards = game.hands.map((hand, player) => {
    const card = html('article', 'player-card');
    card.style.setProperty('--player', PLAYER_COLORS[player]);
-   card.append(html('h2', '', playerName(player) + ' · ' + game.scores[player] + '점'));
+   card.append(html('h2', '', boardName(player) + ' · ' + game.scores[player] + '점'));
    const slots = html('ol', 'racer-slots');
    const current = racers.filter(item => item.player === player);
    for (let index = 0; index < racersPerRace; index += 1) {
@@ -425,8 +488,8 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
  function refreshRace() {
   layoutRacers();
   updateCamera();
-  if (active) turnLabel.textContent = playerName(active.player) + ' · ' + active.name + ' 차례';
-  else if (game.phase === 'race' && turn?.choosing) turnLabel.textContent = playerName(turn.player) + ' 차례 · 움직일 선수를 고르세요';
+  if (active) turnLabel.textContent = boardName(active.player) + ' · ' + active.name + ' 차례';
+  else if (game.phase === 'race' && turn?.choosing) turnLabel.textContent = boardName(turn.player) + ' 차례 · 움직일 선수를 고르세요';
   else turnLabel.textContent = game.phase === 'race' ? '경주 종료' : '경주 준비 중';
   roundInfo.textContent = Math.min(game.round + 1, RACE_COUNT) + ' / ' + RACE_COUNT + '라운드';
   const turnPlayer = game.phase === 'race' ? turn?.player : undefined;
@@ -437,7 +500,7 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
    racer.status.textContent = rank >= 0 ? (rank + 1) + '위' : '';
    racer.status.hidden = rank < 0;
   }
-  const canMove = Boolean(active) && game.phase === 'race' && !busy;
+  const canMove = Boolean(active) && game.phase === 'race' && !busy && !isBot(active.player);
   rollButton.disabled = !canMove;
   if (testDice) testDice.disabled = !canMove;
   renderChooser();
@@ -509,31 +572,42 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
   game.phase = 'select';
   game.picks = [];
   refreshRace();
-  showSelectGate(0);
+  // 오토마는 남은 선수 중에서 무작위로 고른다.
+  for (let player = 0; player < playerCount; player += 1) {
+   if (!isBot(player)) continue;
+   const available = game.hands[player].filter(racer => !game.used[player].has(racer.id));
+   game.picks[player] = shuffled(available).slice(0, racersPerRace);
+  }
+  showSelection(HUMAN);
  }
 
- // 1. 선수 선택: 한 명씩 화면을 넘겨받아 몰래 고른다.
- function showSelectGate(player) {
-  showPhase({
-   title: (game.round + 1) + '라운드 · ' + playerName(player) + ' 선수 선택',
-   note: playerName(player) + ' 차례입니다. 다른 플레이어는 화면을 보지 마세요.',
-   actions: [button('선택 시작', () => showSelection(player), 'primary-button')]
-  });
- }
-
+ // 1. 선수 선택: 나는 카드를 펼쳐 고르고, 오토마는 미리 자동으로 고른다.
  function showSelection(player) {
+  hidePhase();
   const available = game.hands[player].filter(racer => !game.used[player].has(racer.id));
   const chosen = new Set(available.length === racersPerRace ? available.map(racer => racer.id) : []);
-  const counter = html('p', 'phase-note');
-  const grid = html('div', 'choice-grid');
+  const overlay = html('div', 'pick-overlay');
+  overlay.style.setProperty('--player', PLAYER_COLORS[player]);
+  const head = html('div', 'pick-head');
+  const title = html('h2');
+  title.append(html('span', '', (game.round + 1) + '라운드'), ' · 출전 선수 ' + racersPerRace + '명 고르기');
+  const counter = html('p', 'pick-count');
+  head.append(title, counter);
+  const cards = html('div', 'pick-cards');
+  const perRow = Math.min(available.length, 4);
+  cards.style.setProperty('--per-row', String(perRow));
+  cards.style.setProperty('--rows', String(Math.ceil(available.length / perRow)));
   const confirm = button('선택 완료', () => {
    game.picks[player] = available.filter(racer => chosen.has(racer.id));
-   if (player + 1 < playerCount) showSelectGate(player + 1);
-   else showReveal();
+   overlay.remove();
+   showReveal();
   }, 'primary-button');
-  const choices = available.map(racer => {
-   const choice = racerCard(racer, { tag: 'button', className: 'choice', color: PLAYER_COLORS[player] });
+  const foot = html('div', 'pick-foot');
+  foot.append(confirm);
+  const choices = available.map((racer, index) => {
+   const choice = racerCard(racer, { tag: 'button', className: 'pick-card', color: PLAYER_COLORS[player] });
    choice.type = 'button';
+   choice.style.setProperty('--i', String(index % 4));
    choice.addEventListener('click', () => {
     if (chosen.has(racer.id)) chosen.delete(racer.id);
     else if (racersPerRace === 1) { chosen.clear(); chosen.add(racer.id); }
@@ -547,14 +621,11 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
    counter.textContent = chosen.size + ' / ' + racersPerRace + '명 선택';
    confirm.disabled = chosen.size !== racersPerRace;
   }
-  grid.append(...choices.map(item => item.choice));
+  cards.append(...choices.map(item => item.choice));
   update();
-  showPhase({
-   title: playerName(player) + ' · 출전 선수 ' + racersPerRace + '명 고르기',
-   note: '남은 선수 ' + available.length + '명 중에서 고릅니다. 한 번 출전한 선수는 다시 고를 수 없습니다.',
-   content: [counter, grid],
-   actions: [confirm]
-  });
+  overlay.append(head, cards, foot);
+  document.body.append(overlay);
+  choices[0]?.choice.focus();
  }
 
  // 2. 선수 공개: 플레이어마다 한 칸씩, 뒤집힌 카드를 한 번에 앞면으로 뒤집는다.
@@ -656,6 +727,7 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
    column.append(box, number, tag);
    if (joined) {
     column.append(roll);
+    roll.hidden = isBot(player);
     showDie(box, 1, { mode: 'idle' });
    } else if (rolling) {
     column.classList.add('out');
@@ -686,7 +758,7 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
     number.textContent = '';
     number.classList.remove('shown');
     tag.textContent = '';
-    roll.hidden = false;
+    roll.hidden = isBot(player);
     roll.disabled = false;
     roll.textContent = '다시 굴리기';
     showDie(box, 1, { mode: 'idle' });
@@ -694,7 +766,13 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
    title.textContent = '선 플레이어 정하기';
    note.textContent = intro;
    action.hidden = true;
-   parts[candidates[0]].roll.focus();
+   startRolls();
+  }
+
+  // 오토마는 차례로 알아서 굴린다. 내가 굴릴 차례면 버튼에 초점.
+  function startRolls() {
+   candidates.filter(isBot).forEach((player, index) => later(() => rollFor(player), 600 + index * 450));
+   if (candidates.includes(HUMAN)) parts[HUMAN].roll.focus();
   }
 
   function settle() {
@@ -741,7 +819,7 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
    action.focus();
   }
 
-  if (rolling) parts[candidates[0]].roll.focus();
+  if (rolling) startRolls();
   else later(() => declare(candidates[0], reason), reducedMotion.matches ? 0 : 450);
  }
 
@@ -785,13 +863,23 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
    active = options[0];
    turn.choosing = false;
    refreshRace();
-   rollButton.focus();
+   if (isBot(turn.player)) botRoll();
+   else rollButton.focus();
    return;
   }
   active = undefined;
   turn.choosing = true;
   refreshRace();
-  chooser.querySelector('button')?.focus();
+  if (isBot(turn.player)) {
+   // 오토마: 더 뒤처진 선수부터 움직인다.
+   const behind = options.slice().sort((a, b) => a.cell - b.cell)[0];
+   later(() => pickRacer(behind), 700);
+  } else chooser.querySelector('button')?.focus();
+ }
+
+ function botRoll() {
+  const racer = active;
+  later(() => { if (active === racer) takeTurn(); }, 750);
  }
 
  function pickRacer(racer) {
@@ -799,7 +887,8 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
   active = racer;
   turn.choosing = false;
   refreshRace();
-  rollButton.focus();
+  if (isBot(turn.player)) botRoll();
+  else rollButton.focus();
  }
 
  function advancePlayer() {
@@ -813,7 +902,7 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
  }
 
  function renderChooser() {
-  const show = game.phase === 'race' && Boolean(turn?.choosing) && !busy;
+  const show = game.phase === 'race' && Boolean(turn?.choosing) && !busy && !isBot(turn.player);
   chooser.hidden = !show;
   if (!show) return;
   const prompt = turn.firstTurnOnly ? '첫 차례에는 한 선수만 움직입니다 · 움직일 선수:' : '먼저 움직일 선수:';
@@ -886,6 +975,7 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
    const [fromX, fromY] = path[segment];
    const [toX, toY] = path[segment + 1];
    const direction = Math.sign(toX - fromX) || 1;
+   if (direction !== racer.facing) setFacing(racer, direction);
    const bounce = reducedMotion.matches ? 0 : Math.sin(Math.PI * progress);
    placePawn(racer, fromX + (toX - fromX) * travel, fromY + (toY - fromY) * travel);
    updateCamera();

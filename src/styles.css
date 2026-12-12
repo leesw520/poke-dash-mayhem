@@ -30,25 +30,25 @@ a{color:var(--muted)}
 .test-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;font-size:13px;color:#ffe2b0;padding:10px;border:1px dashed #8a6a38;border-radius:10px}
 
 /* ---------- 선수 카드 ---------- */
-.racer-card{--player:#5d7a8c;position:relative;display:block;container-type:inline-size;aspect-ratio:63/88;min-width:0;padding:0;overflow:hidden;
- border-radius:5.5cqw;border:1.6cqw solid #f4ecd4;background:#14211d;color:#fff;text-align:left;
- box-shadow:0 0 0 1px #0006,inset 0 0 0 .8cqw color-mix(in srgb,var(--player) 70%,#000),0 8px 22px #0007}
-.card-art{position:absolute;inset:0;display:grid;place-items:center start;
- background:radial-gradient(circle at 50% 30%,#ffffff40,transparent 55%),repeating-linear-gradient(135deg,#ffffff10 0 6cqw,transparent 6cqw 12cqw),linear-gradient(165deg,color-mix(in srgb,var(--player) 85%,#fff),color-mix(in srgb,var(--player) 55%,#06100d))}
-.card-art img{width:100%;height:100%;object-fit:cover;display:block}
-.card-art .portrait-initial{position:absolute;left:50%;top:32%;translate:-50% -50%;display:grid;place-items:center;width:46cqw;aspect-ratio:1;border-radius:50%;
- background:#fff9e4;color:color-mix(in srgb,var(--player) 75%,#000);border:2.4cqw solid color-mix(in srgb,var(--player) 60%,#fff);font-size:24cqw;font-weight:900;box-shadow:0 2cqw 6cqw #0005}
-.card-corner{position:absolute;top:3.5cqw;left:3.5cqw;display:grid;place-items:center;width:13cqw;aspect-ratio:1;border-radius:50%;background:var(--player);border:.9cqw solid #f4ecd4;
- color:#fff9e4;font-size:6.5cqw;font-weight:900;box-shadow:0 .6cqw 2cqw #0007}
-.card-band{position:absolute;inset:auto 0 0;display:grid;justify-items:center;gap:1.4cqw;padding:16cqw 6cqw 5cqw;text-align:center;
- background:linear-gradient(to bottom,#06100d00 0%,#06100db3 30%,#06100deb 100%)}
-.racer-card-name{font-size:clamp(14px,9cqw,26px);font-weight:850;line-height:1.15;text-shadow:0 .5cqw 2cqw #000c;word-break:keep-all}
-.card-rule{width:14cqw;height:.7cqw;border-radius:1cqw;background:var(--gold,#ffd84d);opacity:.9}
-.racer-card-text{justify-self:stretch;text-align:left;font-size:clamp(9.5px,4.6cqw,13px);line-height:1.5;color:#eef2ea;word-break:keep-all;text-wrap:pretty;
- padding:2.4cqw 3.4cqw;border-radius:3cqw;background:#04080759}
+.racer-card{--player:#5d7a8c;position:relative;display:flex;flex-direction:column;container-type:inline-size;aspect-ratio:63/88;min-width:0;padding:0;overflow:hidden;
+ border-radius:10px;border:3px solid var(--player);background:#fbf7ec;color:#1d2b25;text-align:left;font:inherit;box-shadow:0 6px 18px #0006}
+.card-art{position:relative;flex:none;display:grid;place-items:center;aspect-ratio:4/3;overflow:hidden;
+ background:linear-gradient(160deg,color-mix(in srgb,var(--player) 70%,#fff),var(--player))}
+.card-art img{width:100%;height:100%;object-fit:cover;object-position:50% 15%;display:block}
+/* 효과 설명이 없는 카드: 그림이 카드 대부분을 차지하고, 투명 배경 그림은 잘리지 않게 담는다 */
+.racer-card.no-text .card-art{flex:1;aspect-ratio:auto;background:radial-gradient(circle at 50% 58%,#ffffffb3 0 22%,transparent 60%),linear-gradient(160deg,color-mix(in srgb,var(--player) 55%,#fff),var(--player))}
+.racer-card.no-text .card-art img{object-fit:contain;padding:8%;filter:drop-shadow(0 6px 8px #0005)}
+.racer-card.no-text .card-body{flex:none;padding:3cqw 4cqw 4cqw}
+.racer-card.no-text .racer-card-name{font-size:clamp(14px,9cqw,24px)}
+.card-art .portrait-initial{display:grid;place-items:center;width:42cqw;aspect-ratio:1;border-radius:50%;background:#fbf7ec;color:color-mix(in srgb,var(--player) 70%,#000);font-size:21cqw;font-weight:900}
+.card-body{flex:1;display:flex;flex-direction:column;gap:2.5cqw;min-height:0;padding:3.5cqw 5cqw 4cqw;overflow:hidden;border-top:3px solid var(--player)}
+.racer-card-text{min-height:0;overflow:hidden;-webkit-mask-image:linear-gradient(#000 calc(100% - 1.6em),transparent);mask-image:linear-gradient(#000 calc(100% - 1.6em),transparent)}
+.racer-card-text.fits{-webkit-mask-image:none;mask-image:none}
+.racer-card-name{font-size:clamp(13px,7.5cqw,20px);font-weight:850;line-height:1.2;text-align:center;word-break:keep-all}
+.racer-card-text{font-size:clamp(9.5px,4.6cqw,13px);line-height:1.5;color:#3d4c44;word-break:keep-all;text-wrap:pretty}
 /* 초상화(정사각, 얼굴 쪽을 보이게) */
 .portrait{position:relative;display:grid;place-items:center;aspect-ratio:1;overflow:hidden;background:var(--player,#739d6f)}
-.portrait img,.racer-token img,.face-portrait img{width:100%;height:100%;object-fit:cover;object-position:50% 15%;display:block}
+.portrait img,.racer-token img,.face-portrait img{width:100%;height:100%;object-fit:contain;padding:6%;display:block;filter:drop-shadow(0 2px 3px #0006)}
 .portrait-initial{display:grid;place-items:center;color:#fff9e4;font-weight:800}
 .racer-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
 
@@ -73,7 +73,8 @@ a{color:var(--muted)}
 .draft-market{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
 .draft-card{position:relative;font:inherit;cursor:pointer;transition:transform .12s,box-shadow .12s}
 .draft-card:hover:not(:disabled){transform:translateY(-3px);box-shadow:0 8px 20px #0007}
-.draft-card:disabled{cursor:default;opacity:.55}
+.draft-card:disabled{cursor:default}
+.draft-card.taken{opacity:.55}
 .owner-tag{position:absolute;z-index:2;top:8px;right:8px;font-size:11px;font-weight:700;padding:2px 6px;border-radius:5px;background:var(--player);color:#fff}
 
 /* ---------- 게임판 ---------- */
@@ -99,7 +100,7 @@ a{color:var(--muted)}
 .view-options[open]{display:grid;gap:8px}
 .view-options label{display:flex;align-items:center;gap:8px}
 .view-options input{width:min(100%,420px);accent-color:var(--accent)}
-.player-roster{display:grid;grid-template-columns:repeat(auto-fit,minmax(calc(96px * var(--slots,1) + 24px),1fr));gap:12px}
+.player-roster{display:grid;grid-template-columns:repeat(var(--players,4),minmax(0,1fr));gap:clamp(6px,1vw,12px)}
 .player-card h2{font-size:13px;line-height:1.3;margin:0 0 6px;padding:5px 8px;border-radius:6px;background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--player);text-align:center}
 .player-card[data-active="true"] h2{border-color:var(--gold);border-left-color:var(--player);background:#354936}
 .racer-slots{display:grid;grid-template-columns:repeat(var(--slots,1),minmax(0,1fr));gap:6px;list-style:none;margin:0;padding:0}
@@ -118,9 +119,9 @@ a{color:var(--muted)}
 /* 펼친 카드: 초상화 위에서 커지며 나온다. 게임판은 가리지 않도록 아래쪽에 띄운다. */
 .card-view{position:fixed;z-index:25;width:min(300px,calc((100vh - 220px) * 63 / 88),calc(100vw - 16px));transform-origin:var(--origin-x,50%) 100%;animation:card-pop .22s cubic-bezier(.2,1.3,.4,1)}
 @keyframes card-pop{from{transform:scale(.25);opacity:0}}
-.card-view .racer-card{box-shadow:0 0 0 1px #0006,inset 0 0 0 .8cqw color-mix(in srgb,var(--player) 70%,#000),0 0 26px color-mix(in srgb,var(--player) 70%,transparent),0 18px 40px #000a}
+.card-view .racer-card{box-shadow:0 0 24px color-mix(in srgb,var(--player) 70%,transparent),0 18px 40px #000a}
 .card-view-owner{width:max-content;margin:0 auto 6px;padding:3px 12px;border-radius:999px;background:var(--player);color:#fff9e4;font-size:13px;font-weight:700;box-shadow:0 2px 8px #0008}
-.card-view-close{position:absolute;top:22px;right:-10px;width:30px;height:30px;border-radius:50%;border:2px solid #f4ecd4;background:#14211d;color:#fff;font-weight:900;cursor:pointer}
+.card-view-close{position:absolute;top:22px;right:-10px;width:30px;height:30px;border-radius:50%;border:2px solid #fbf7ec;background:#14211d;color:#fff;font-weight:900;cursor:pointer}
 /* 강조된 말 */
 .pawn-glow{display:none;fill:none;stroke:#fff5ad;pointer-events:none}
 .pawn-glow-ring{stroke-width:5}
@@ -139,10 +140,6 @@ a{color:var(--muted)}
 .phase-dialog h2{margin-bottom:6px;font-size:22px}
 .phase-note{margin:0 0 14px;color:var(--muted);line-height:1.5}
 .phase-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:18px}
-.choice-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
-.choice{font:inherit;cursor:pointer;opacity:.82;transition:transform .12s,opacity .12s}
-.choice:hover{opacity:1;transform:translateY(-2px)}
-.choice[aria-pressed="true"]{opacity:1;box-shadow:0 0 0 3px var(--gold);transform:translateY(-2px)}
 .score-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .score-table th,.score-table td{padding:7px 8px;border-bottom:1px solid #33493f;text-align:left}
 .score-table th{color:var(--muted);font-weight:600;font-size:13px}
@@ -154,12 +151,27 @@ a{color:var(--muted)}
  background:linear-gradient(#06110f99,#06110fd9);backdrop-filter:blur(1.5px);animation:overlay-in .25s ease-out}
 @keyframes overlay-in{from{opacity:0}}
 .overlay-column{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(8px,2vh,16px);min-width:0;min-height:0;padding:clamp(10px,2vh,24px) 8px;transition:opacity .3s,filter .3s}
-.overlay-player{padding:4px 14px;border-radius:999px;background:var(--player);color:#fff9e4;font-size:clamp(13px,2vh,17px);text-shadow:0 1px 2px #0006}
+.overlay-player{max-width:100%;white-space:nowrap;padding:4px 14px;border-radius:999px;background:var(--player);color:#fff9e4;font-size:clamp(13px,2vh,17px);text-shadow:0 1px 2px #0006}
 .overlay-footer{grid-column:1/-1;display:grid;justify-items:center;gap:8px;padding:14px 16px 22px;text-align:center}
 .overlay-footer h2{font-size:clamp(18px,2.8vh,24px)}
 .overlay-note{color:var(--muted)}
 .overlay-footer button[hidden]{display:none}
 
+/* 선수 고르기: 게임판 위에 카드를 한 줄로 펼친다 */
+.pick-overlay{position:fixed;inset:0;z-index:30;display:grid;grid-template-rows:auto 1fr auto;gap:12px;padding:22px 20px 26px;
+ background:linear-gradient(#06110f8c,#06110fbf);backdrop-filter:blur(1px);animation:overlay-in .2s ease-out}
+.pick-head{display:grid;justify-items:center;gap:4px;text-align:center}
+.pick-head h2{font-size:clamp(20px,3vh,28px);text-shadow:0 2px 8px #000}
+.pick-head h2 span{color:color-mix(in srgb,var(--player) 55%,#fff)}
+.pick-count{font-weight:700;color:var(--gold)}
+.pick-cards{display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:18px;min-height:0;
+ --w:min(230px,calc((100vw - 60px - 18px * (var(--per-row) - 1)) / var(--per-row)),calc((100vh - 230px - 18px * (var(--rows) - 1)) / var(--rows) * 63 / 88))}
+.pick-card{width:var(--w);cursor:pointer;animation:deal-in .45s cubic-bezier(.2,1.1,.4,1) both;animation-delay:calc(var(--i) * 70ms);transition:transform .15s,box-shadow .15s}
+@keyframes deal-in{from{transform:translateY(60px) rotate(calc((var(--i) - 1.5) * 6deg));opacity:0}}
+.pick-card:hover{transform:translateY(-8px)}
+.pick-card[aria-pressed="true"]{transform:translateY(-16px);box-shadow:0 0 0 3px var(--gold),0 0 26px var(--gold),0 14px 26px #0008}
+.pick-card[aria-pressed="true"]::after{content:"✓";position:absolute;top:8px;right:8px;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--gold);color:#3b2a00;font-weight:900}
+.pick-foot{display:flex;justify-content:center}
 /* 카드 공개 */
 .flip-cards{display:flex;flex-direction:column;gap:clamp(8px,1.6vh,16px);align-items:center;min-height:0}
 .flip-card{position:relative;width:min(calc(100% - 28px),40vh,290px);aspect-ratio:63/88;perspective:1100px}
@@ -179,7 +191,7 @@ a{color:var(--muted)}
 .flip-inner{position:relative;width:100%;height:100%;transform-style:preserve-3d}
 .revealed .flip-inner{animation:card-flip 900ms cubic-bezier(.3,.7,.25,1) forwards}
 @keyframes card-flip{0%{transform:rotateY(0) scale(1)}45%{transform:rotateY(100deg) scale(1.14) translateY(-8px)}75%{transform:rotateY(195deg) scale(1.05)}100%{transform:rotateY(180deg) scale(1)}}
-.flip-face{position:absolute;inset:0;border-radius:14px;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden}
+.flip-face{position:absolute;inset:0;border-radius:10px;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden}
 .flip-back{display:grid;place-items:center;border:3px solid #fff9e4;box-shadow:0 10px 26px #0008;
  background:radial-gradient(circle,#fff9e430 0 18%,transparent 19%) 0 0/26px 26px,linear-gradient(135deg,var(--player),color-mix(in srgb,var(--player) 55%,#0c1d1a))}
 .flip-back-mark{display:grid;place-items:center;width:42%;aspect-ratio:1;border-radius:50%;background:#0c1d1acc;color:#fff9e4;font-size:clamp(26px,6vh,52px);font-weight:900}
@@ -188,7 +200,7 @@ a{color:var(--muted)}
 @keyframes card-glow{0%{box-shadow:0 0 0 0 var(--gold),0 10px 26px #0008}35%{box-shadow:0 0 30px 10px var(--gold),0 10px 26px #0008}100%{box-shadow:0 0 0 0 #fff5ad00,0 10px 26px #0008}}
 
 /* 선 정하기 주사위 */
-.die-box{width:clamp(120px,min(22vw,34vh),260px);aspect-ratio:1;display:grid;place-items:center}
+.die-box{width:clamp(120px,min(22vw,34vh),260px);max-width:100%;aspect-ratio:1;display:grid;place-items:center}
 .die-fallback{font-size:56px;font-weight:900}
 .die-idle{display:grid;place-items:center;width:52%;aspect-ratio:1;border-radius:22%;background:linear-gradient(145deg,#ffffff,#d9e2ea);color:#5d6d7a;font-size:clamp(30px,6vh,54px);font-weight:900;
  box-shadow:inset -6px -8px 0 #b9c6d1,0 12px 22px #0007;transform:rotate(-8deg);animation:die-idle 1.8s ease-in-out infinite alternate}
@@ -224,11 +236,99 @@ a{color:var(--muted)}
 @keyframes spark{0%{transform:translate(0,0) scale(1);opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
 
 @media(max-width:720px){
- .draft-players{grid-template-columns:repeat(2,minmax(0,1fr))}
  
 }
 @media(prefers-reduced-motion:reduce){
- .pawn-landing,.heavy-impact,.card-view,.pawn-highlight .pawn-glow,.die-number.shown,.die-idle,.winner-badge,.overlay-column.winner::before,.overlay-column.winner .die-box{animation:none}
+ .pick-card,.pawn-landing,.heavy-impact,.card-view,.pawn-highlight .pawn-glow,.die-number.shown,.die-idle,.winner-badge,.overlay-column.winner::before,.overlay-column.winner .die-box{animation:none}
  .revealed .flip-inner{animation:none;transform:rotateY(180deg)}
  .revealed .flip-front{animation:none}
 }
+
+/* ---------- 휴대폰: 세로로 들면 돌려 달라고 안내 ---------- */
+.rotate-hint{display:none}
+@media (orientation:portrait) and (max-width:600px){
+ .rotate-hint{position:fixed;inset:0;z-index:100;display:grid;place-content:center;justify-items:center;gap:12px;padding:24px;background:var(--bg);text-align:center;font-weight:700}
+ .rotate-hint span{font-size:64px;animation:rotate-phone 1.6s ease-in-out infinite}
+ @keyframes rotate-phone{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+}
+
+/* ---------- 휴대폰 가로 화면 ---------- */
+@media (orientation:landscape) and (max-height:520px){
+ #app{padding:8px 10px}
+ h1{font-size:22px}
+ .screen{gap:10px}
+ .intro-screen,.mode-screen,.players-screen{min-height:calc(100vh - 16px)}
+ .intro-screen h1{font-size:30px}
+ .menu{width:min(100%,560px);gap:8px}
+ .players-screen .menu{grid-template-columns:repeat(2,1fr)}
+ .menu-button{padding:9px 12px;font-size:16px}
+ .racer-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+
+ /* 드래프트 */
+ .draft-player{padding:6px 8px}
+ .draft-player-head h2{font-size:13px}
+ .draft-picks li{font-size:11px}
+ .draft-market{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+
+ /* 게임판: 왼쪽 판, 오른쪽 조작·플레이어 */
+ .game-screen{grid-template-columns:minmax(0,1fr) clamp(220px,30vw,300px);grid-template-rows:auto auto 1fr;grid-template-areas:"board head" "board controls" "board roster";
+  column-gap:10px;row-gap:6px;height:calc(100vh - 16px);align-items:start}
+ .game-head{grid-area:head;flex-wrap:nowrap}
+ .game-head h1{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .game-head p{gap:8px;font-size:12px;white-space:nowrap}
+ .board{grid-area:board;align-self:center}
+ .controls{grid-area:controls;gap:6px;padding:6px 0;border-top:0}
+ .movement{gap:6px}
+ .roll-button{flex:1 1 100%;font-size:15px;padding:9px 12px}
+ .turn-label,.test-dice,.view-options{font-size:12px}
+ .racer-chooser{padding:6px;gap:5px}
+ .chooser-note{flex-basis:100%;font-size:12px}
+ .chooser-button{font-size:12px;padding:3px 8px 3px 3px}
+ .chooser-button .racer-token{width:26px;font-size:12px}
+ .player-roster{grid-area:roster;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:100%;overflow:auto;align-content:start}
+ .player-card h2{font-size:11px;padding:3px 5px;margin-bottom:3px}
+ .racer-face{padding:2px;gap:2px}
+ .face-portrait{width:34px;font-size:15px;border-radius:8px}
+ .face-name{display:none}
+ .face-rank{font-size:9px;padding:0 4px}
+ .hand-left{display:none}
+
+ /* 펼친 카드: 화면 가운데 */
+ .card-view{left:50% !important;top:50%;bottom:auto !important;translate:-50% -50%;width:calc((100vh - 60px) * 63 / 88);transform-origin:50% 50%}
+
+ /* 게임판 위 겹친 화면 */
+ .overlay-column{gap:4px;padding:6px 4px}
+ .overlay-player{font-size:12px;padding:2px 10px}
+ .overlay-footer{gap:4px;padding:4px 10px 8px}
+ .overlay-footer h2{font-size:15px}
+ .overlay-note{font-size:12px}
+ .overlay-footer .primary-button{padding:7px 16px}
+ .flip-card{width:min(calc(100% - 12px),calc((100vh - 120px) * 63 / 88))}
+ .reveal-overlay[data-cards="2"] .flip-card{width:min(calc(50% - 6px),calc((100vh - 120px) * 63 / 88))}
+ .flip-cards{gap:6px}
+ .die-box{width:min(100%,calc(100vh - 210px))}
+ .die-number{font-size:26px}
+ .winner-badge{font-size:14px;padding:3px 12px}
+ .tie-tag,.order-info{font-size:11px}
+ .roll-small{padding:5px 10px;font-size:13px}
+ .move-dice .die-box{width:calc(100vh - 120px)}
+
+ /* 선수 고르기: 한 줄로 옆으로 넘겨 본다 */
+ .pick-overlay{gap:6px;padding:8px 10px 10px}
+ .pick-head h2{font-size:16px}
+ .pick-count{font-size:13px}
+ .pick-cards{flex-wrap:nowrap;justify-content:safe center;align-items:center;overflow-x:auto;gap:10px;padding:18px 4px 6px;--w:calc((100vh - 155px) * 63 / 88)}
+ .pick-card{flex:none}
+ .pick-foot .primary-button{padding:7px 18px}
+
+ /* 진행 창 */
+ .phase-dialog{max-height:calc(100vh - 16px);padding:12px 16px}
+ .phase-dialog h2{font-size:17px}
+ .phase-note{margin-bottom:8px;font-size:13px}
+ .phase-actions{margin-top:10px}
+ .score-table th,.score-table td{padding:4px 6px;font-size:12px}
+ .winner-banner{font-size:19px;margin-bottom:8px}
+}
+
+/* 움직이는 스프라이트 말 */
+.pawn-sprite image{image-rendering:pixelated}

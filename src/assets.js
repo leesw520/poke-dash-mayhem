@@ -11,6 +11,25 @@ export function assetUrl(path) {
  return base + path.split('/').map(encodeURIComponent).join('/');
 }
 
+// 포켓로그 형식 스프라이트 시트(TexturePacker JSON)를 읽는다. 없으면 null.
+// 프레임은 파일 이름 순서(0001, 0002, …)가 애니메이션 순서다.
+const atlases = new Map();
+export function loadSprite(path) {
+ if (!path) return Promise.resolve(null);
+ if (!atlases.has(path)) {
+  atlases.set(path, fetch(assetUrl(path + '.json'))
+   .then(response => (response.ok ? response.json() : null))
+   .then(async data => {
+    const texture = data?.textures?.[0];
+    if (!texture?.frames?.length || !(await imageAvailable(path + '.png'))) return null;
+    const frames = texture.frames.slice().sort((a, b) => a.filename.localeCompare(b.filename, undefined, { numeric: true }));
+    return { url: assetUrl(path + '.png'), size: texture.size, source: frames[0].sourceSize, frames };
+   })
+   .catch(() => null));
+ }
+ return atlases.get(path);
+}
+
 // 이미지가 실제로 있는지 한 번만 확인하고 결과를 기억한다. 없으면 이름 표식으로 대신한다.
 const checks = new Map();
 export function imageAvailable(path) {
