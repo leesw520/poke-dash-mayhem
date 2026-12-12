@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.vite/
+*.local
+.env.local
+
+# 로컬 테스트 이미지 (npm run dev 에서만 사용). 공개 저장소에 올리지 않음
+local-assets/
+
+# 참고 자료와 예전 시안 페이지. 다른 게임의 정리 자료·외부 이미지를 담고 있어 공개 저장소에 올리지 않음
+reference/
+
+# 개인 도구 설정
+.claude/
