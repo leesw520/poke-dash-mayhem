@@ -44,8 +44,10 @@ const boardMarkup = `
   <linearGradient id="base" x2="0" y2="1"><stop stop-color="#588b69"/><stop offset="1" stop-color="#173b32"/></linearGradient>
   <g id="pawn-template">
    <ellipse data-part="shadow" cx="3" cy="2" rx="17" ry="5" fill="#1b3a31" opacity=".36"/>
+   <ellipse class="pawn-glow pawn-glow-ring" cy="-2" rx="48" ry="17"/>
    <g data-part="lift">
     <g data-part="model">
+     <circle class="pawn-glow pawn-glow-halo" cy="-71" r="56"/>
      <path d="M-37 -13v11a37 14 0 0 0 74 0v-11Z" fill="url(#base)"/>
      <ellipse data-part="base" cy="-13" rx="37" ry="14" stroke="#cee2a9" stroke-width="2"/>
      <path d="M-20 -13H20" stroke="#315d49" stroke-width="5" stroke-linecap="round"/>
@@ -174,6 +176,9 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
  const slider = $('.piece-size');
  const sizeValue = $('.piece-value');
  const rollButton = $('.roll-button');
+ const chooser = html('div', 'racer-chooser');
+ chooser.hidden = true;
+ rollButton.before(chooser);
  const cameraView = $('.camera-view');
  const observePlayer = $('.observe-player');
  const turnLabel = $('.turn-label');
@@ -189,6 +194,9 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
  };
  let racers = [];
  let active;
+ let turn;
+ let shownRacer;
+ let cardView;
  let moving = false;
  let busy = false;
  let overviewTimer;
@@ -201,6 +209,8 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
  function leave(next) {
   closed = true;
   timers.forEach(clearTimeout);
+  closeCardView();
+  pageListeners.abort();
   document.querySelectorAll('.column-overlay, .move-dice').forEach(node => node.remove());
   next();
  }
@@ -241,7 +251,7 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
  }
 
  function visibleRacers(group) {
-  return [...new Set([active, observedRacer(), ...group])].filter(racer => group.includes(racer)).slice(0, 3);
+  return [...new Set([active, shownRacer, observedRacer(), ...group])].filter(racer => group.includes(racer)).slice(0, 3);
  }
 
  function restingPoint(racer, cell, group) {
@@ -327,6 +337,50 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
   overviewTimer = undefined;
  }
 
+ // ---------- 선수 카드 펼쳐 보기 ----------
+ function toggleCardView(racer) {
+  if (shownRacer === racer) {
+   closeCardView();
+   return;
+  }
+  closeCardView();
+  shownRacer = racer;
+  racer.node.classList.add('pawn-highlight');
+  racer.face?.setAttribute('aria-expanded', 'true');
+  racer.face?.classList.add('is-open');
+  cardView = html('div', 'card-view');
+  cardView.setAttribute('role', 'dialog');
+  cardView.setAttribute('aria-label', racer.name + ' 카드');
+  cardView.style.setProperty('--player', racer.color);
+  const close = button('✕', closeCardView, 'card-view-close');
+  close.setAttribute('aria-label', '카드 닫기');
+  cardView.append(html('p', 'card-view-owner', playerName(racer.player)), racerCard(racer.racer, { color: racer.color }), close);
+  document.body.append(cardView);
+  placeCardView();
+  layoutRacers();
+ }
+
+ // 초상화 바로 위에서 펼쳐지도록 자리를 잡는다(스크롤해도 따라간다).
+ function placeCardView() {
+  if (!cardView || !shownRacer?.face) return;
+  const from = shownRacer.face.getBoundingClientRect();
+  const width = cardView.offsetWidth;
+  const left = Math.min(Math.max(8, from.left + from.width / 2 - width / 2), innerWidth - width - 8);
+  cardView.style.left = left + 'px';
+  cardView.style.setProperty('--origin-x', (from.left + from.width / 2 - left) + 'px');
+  cardView.style.bottom = Math.max(8, innerHeight - from.top + 10) + 'px';
+ }
+
+ function closeCardView() {
+  if (!shownRacer) return;
+  shownRacer.node.classList.remove('pawn-highlight');
+  shownRacer.face?.setAttribute('aria-expanded', 'false');
+  shownRacer.face?.classList.remove('is-open');
+  shownRacer = undefined;
+  cardView?.remove();
+  cardView = undefined;
+ }
+
  // ---------- 화면 표시 ----------
  function racerStatus(racer) {
   const rank = finishOrder.indexOf(racer);
@@ -334,8 +388,10 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
   return racer.cell === 0 ? '출발' : racer.cell + ' / ' + finish + '칸';
  }
 
- // 아래쪽 선수 표시: 플레이어마다 출전 수만큼 칸을 둔다(일반 규칙 1칸, 2선수 변형 2칸).
+ // 아래쪽 선수 표시: 플레이어마다 출전 수만큼 초상화를 둔다(일반 규칙 1명, 2선수 변형 2명).
+ // 초상화를 누르면 카드를 펼쳐 보이고, 게임판의 그 말에 빛이 들어온다.
  function renderRoster() {
+  closeCardView();
   playerRoster.style.setProperty('--slots', String(racersPerRace));
   rosterCards = game.hands.map((hand, player) => {
    const card = html('article', 'player-card');
@@ -347,11 +403,16 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
     const racer = current[index];
     const slot = html('li', 'racer-slot' + (racer ? '' : ' racer-slot--empty'));
     if (racer) {
-     slot.title = racer.racer.description;
-     racer.status = html('small');
-     slot.append(racerPortrait(racer.racer, racer.color, 'racer-token'), html('strong', '', racer.name), racer.status);
+     const face = button('', () => toggleCardView(racer), 'racer-face');
+     face.style.setProperty('--player', racer.color);
+     face.setAttribute('aria-expanded', 'false');
+     face.setAttribute('aria-label', racer.name + ' 카드 보기');
+     racer.face = face;
+     racer.status = html('span', 'face-rank');
+     face.append(racerPortrait(racer.racer, racer.color, 'face-portrait'), racer.status, html('strong', 'face-name', racer.name));
+     slot.append(face);
     } else {
-     slot.append(html('span', 'racer-token racer-token--empty', '?'), html('strong', '', '선택 전'));
+     slot.append(html('span', 'face-portrait face-portrait--empty', '?'), html('strong', 'face-name', '선택 전'));
     }
     slots.append(slot);
    }
@@ -365,13 +426,21 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
   layoutRacers();
   updateCamera();
   if (active) turnLabel.textContent = playerName(active.player) + ' · ' + active.name + ' 차례';
+  else if (game.phase === 'race' && turn?.choosing) turnLabel.textContent = playerName(turn.player) + ' 차례 · 움직일 선수를 고르세요';
   else turnLabel.textContent = game.phase === 'race' ? '경주 종료' : '경주 준비 중';
   roundInfo.textContent = Math.min(game.round + 1, RACE_COUNT) + ' / ' + RACE_COUNT + '라운드';
-  rosterCards.forEach((card, player) => { card.dataset.active = String(active?.player === player); });
-  for (const racer of racers) if (racer.status) racer.status.textContent = racerStatus(racer);
+  const turnPlayer = game.phase === 'race' ? turn?.player : undefined;
+  rosterCards.forEach((card, player) => { card.dataset.active = String(turnPlayer === player); });
+  for (const racer of racers) {
+   if (!racer.status) continue;
+   const rank = finishOrder.indexOf(racer);
+   racer.status.textContent = rank >= 0 ? (rank + 1) + '위' : '';
+   racer.status.hidden = rank < 0;
+  }
   const canMove = Boolean(active) && game.phase === 'race' && !busy;
   rollButton.disabled = !canMove;
   if (testDice) testDice.disabled = !canMove;
+  renderChooser();
  }
 
  function rebuildObserveOptions() {
@@ -526,7 +595,7 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
     overlay.querySelectorAll('.flip-card').forEach(card => burst(card));
     await wait(650);
    }
-   note.textContent = '다음은 주사위로 먼저 출발할 플레이어를 정합니다.';
+   note.textContent = '다음은 먼저 출발할 플레이어를 정합니다.';
    action.textContent = '선 플레이어 정하기';
    action.disabled = false;
    action.focus();
@@ -534,23 +603,65 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
   action.focus();
  }
 
- // 3. 선 플레이어 정하기: 칸마다 주사위를 굴려 가장 높은 눈이 먼저 출발한다. 동점이면 동점자끼리 다시.
+ // 3. 선 플레이어 정하기 (원작 규칙서 기준)
+ //  - 첫 경주: 모두 주사위를 굴린다. 다른 사람과 같은 눈은 제외하고, 남은 눈 중 가장 높은 플레이어가 선.
+ //    모두 겹치면 다시 굴린다.
+ //  - 두 번째 경주부터: 직전 경주에서 가장 뒤처진 선수의 플레이어가 선.
+ //    2인 변형은 직전 경주에서 점수를 덜 받은 플레이어가 선. 같으면 해당 플레이어끼리 주사위로 정한다.
+ function firstPlayerRule() {
+  const everyone = Array.from({ length: playerCount }, (_, player) => player);
+  if (game.round === 0) return { candidates: everyone, reason: '첫 경주는 주사위로 정합니다.', info: () => '' };
+  if (playerCount === 2 && racersPerRace > 1) {
+   const last = game.roundScores.at(-1);
+   const low = Math.min(...last);
+   return {
+    candidates: everyone.filter(player => last[player] === low),
+    reason: '직전 경주에서 점수를 덜 받은 플레이어가 먼저 출발합니다.',
+    info: player => '직전 경주 ' + last[player] + '점'
+   };
+  }
+  const behind = game.lastRace.filter(racer => !racer.finished);
+  const lowest = Math.min(...behind.map(racer => racer.cell));
+  return {
+   candidates: [...new Set(behind.filter(racer => racer.cell === lowest).map(racer => racer.player))].sort((x, y) => x - y),
+   reason: '직전 경주에서 가장 뒤처진 선수의 플레이어가 먼저 출발합니다.',
+   info: player => {
+    const mine = game.lastRace.filter(racer => racer.player === player);
+    const cells = mine.filter(racer => !racer.finished).map(racer => racer.cell);
+    return cells.length ? '가장 뒤 선수 ' + Math.min(...cells) + '칸' : '모두 결승';
+   }
+  };
+ }
+
  function showOrderRoll() {
   game.phase = 'order';
+  const { candidates, reason, info } = firstPlayerRule();
+  const rolling = candidates.length > 1;
   const { overlay, columns, title, note, action } = columnOverlay('order-overlay');
+  const rollRule = '가장 높은 눈이 선입니다. 같은 눈이 나온 사람끼리는 제외되고 그다음 높은 눈이 선이 됩니다.';
+  const intro = game.round === 0 ? rollRule : rolling ? reason + ' 같은 조건인 플레이어끼리 주사위로 정합니다. ' + rollRule : reason;
   title.textContent = '선 플레이어 정하기';
-  note.textContent = '각자 주사위를 굴리세요. 가장 높은 눈이 먼저 출발합니다.';
+  note.textContent = intro;
   action.hidden = true;
-  let candidates = columns.map((_, player) => player);
   const results = new Map();
   const parts = columns.map((column, player) => {
+   const detail = info(player);
+   if (detail) column.append(html('p', 'order-info', detail));
    const box = html('div', 'die-box');
    const number = html('div', 'die-number');
    number.setAttribute('aria-live', 'polite');
+   const tag = html('div', 'tie-tag');
    const roll = button('주사위 굴리기', () => rollFor(player), 'roll-small');
-   column.append(box, number, roll);
-   showDie(box, 1, { mode: 'idle' });
-   return { column, box, number, roll };
+   const joined = rolling && candidates.includes(player);
+   column.append(box, number, tag);
+   if (joined) {
+    column.append(roll);
+    showDie(box, 1, { mode: 'idle' });
+   } else if (rolling) {
+    column.classList.add('out');
+    tag.textContent = '대상 아님';
+   }
+   return { column, box, number, tag, roll };
   });
 
   async function rollFor(player) {
@@ -567,46 +678,60 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
    if (candidates.every(candidate => results.has(candidate))) settle();
   }
 
+  function resetRolls() {
+   results.clear();
+   for (const player of candidates) {
+    const { column, box, number, tag, roll } = parts[player];
+    column.classList.remove('tied', 'out');
+    number.textContent = '';
+    number.classList.remove('shown');
+    tag.textContent = '';
+    roll.hidden = false;
+    roll.disabled = false;
+    roll.textContent = '다시 굴리기';
+    showDie(box, 1, { mode: 'idle' });
+   }
+   title.textContent = '선 플레이어 정하기';
+   note.textContent = intro;
+   action.hidden = true;
+   parts[candidates[0]].roll.focus();
+  }
+
   function settle() {
-   const best = Math.max(...candidates.map(player => results.get(player)));
-   const top = candidates.filter(player => results.get(player) === best);
-   parts.forEach(({ column }, player) => column.classList.toggle('out', !top.includes(player)));
-   if (top.length > 1) {
-    top.forEach(player => parts[player].column.classList.add('tied'));
-    title.textContent = '동점!';
-    note.textContent = top.map(playerName).join(', ') + '이(가) ' + best + '(으)로 같습니다. 동점자끼리 다시 굴립니다.';
+   const counts = new Map();
+   for (const player of candidates) counts.set(results.get(player), (counts.get(results.get(player)) || 0) + 1);
+   const unique = candidates.filter(player => counts.get(results.get(player)) === 1)
+    .sort((x, y) => results.get(y) - results.get(x));
+   const clashed = candidates.filter(player => counts.get(results.get(player)) > 1);
+   for (const player of clashed) {
+    parts[player].column.classList.add('tied');
+    parts[player].tag.textContent = '같은 눈 · 제외';
+   }
+   if (unique.length === 0) {
+    title.textContent = '모두 겹쳤습니다!';
+    note.textContent = '모든 눈이 다른 사람과 같아 선을 정할 수 없습니다. 다시 굴립니다.';
     action.hidden = false;
-    action.textContent = '동점자 다시 굴리기';
-    action.onclick = () => {
-     action.hidden = true;
-     candidates = top;
-     for (const player of top) {
-      const { column, box, number, roll } = parts[player];
-      column.classList.remove('tied');
-      results.delete(player);
-      number.textContent = '';
-      number.classList.remove('shown');
-      roll.hidden = false;
-      roll.disabled = false;
-      roll.textContent = '다시 굴리기';
-      showDie(box, 1, { mode: 'idle' });
-     }
-     title.textContent = '선 플레이어 정하기';
-     note.textContent = '동점자만 다시 굴립니다.';
-     parts[top[0]].roll.focus();
-    };
+    action.textContent = '다시 굴리기';
+    action.onclick = resetRolls;
     action.focus();
     return;
    }
-   const winner = top[0];
+   const winner = unique[0];
+   const beaten = clashed.filter(player => results.get(player) > results.get(winner));
+   declare(winner, beaten.length ? beaten.map(playerName).join(', ') + '은(는) 같은 눈이 나와 제외됐습니다.' : '');
+  }
+
+  function declare(winner, detail) {
    game.firstPlayer = winner;
+   parts.forEach(({ column }, player) => column.classList.toggle('out', player !== winner));
    const { column, box } = parts[winner];
+   if (!rolling) box.append(html('span', 'crown', '👑'));
    column.classList.add('winner');
    column.insertBefore(html('div', 'winner-badge', '선!'), box);
    burst(box, { count: 26, distance: 120, color: '#fff5ad' });
    later(() => burst(box, { count: 18, distance: 80, color: PLAYER_COLORS[winner] }), 220);
    title.textContent = playerName(winner) + ' 먼저 출발!';
-   note.textContent = '이후 플레이어 번호 순서대로 돌아갑니다.';
+   note.textContent = [detail, '이후 플레이어 번호 순서대로 돌아갑니다.'].filter(Boolean).join(' ');
    action.hidden = false;
    action.textContent = '경주 시작';
    action.onclick = () => {
@@ -615,26 +740,89 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
    };
    action.focus();
   }
-  parts[0].roll.focus();
+
+  if (rolling) parts[candidates[0]].roll.focus();
+  else later(() => declare(candidates[0], reason), reducedMotion.matches ? 0 : 450);
  }
 
- // 4. 경주: 선 플레이어부터 차례대로 주사위를 굴려 이동한다.
+ // 4. 경주: 선 플레이어부터 시계 방향(플레이어 번호 순)으로 차례가 돈다.
+ //    선수가 둘이면 내 차례에 둘 다 움직이고, 어느 선수부터 움직일지는 매 차례 고른다.
+ //    2인 변형에서는 경주의 첫 차례에 한 선수만 움직인다.
  function startRace() {
-  const order = Array.from({ length: playerCount }, (_, offset) => (game.firstPlayer + offset) % playerCount);
   const entries = [];
-  for (let slot = 0; slot < racersPerRace; slot += 1) {
-   for (const player of order) entries.push({ player, racer: game.picks[player][slot] });
-  }
+  game.picks.forEach((picked, player) => picked.forEach(racer => entries.push({ player, racer })));
   game.picks.forEach((picked, player) => picked.forEach(racer => game.used[player].add(racer.id)));
   clearOverview();
   racers = createRacers(entries);
   finishOrder.length = 0;
-  active = racers[0];
+  active = undefined;
+  game.hadTurn = new Set();
   game.phase = 'race';
   rebuildObserveOptions();
   renderRoster();
+  startPlayerTurn(game.firstPlayer);
+ }
+
+ function turnCandidates() {
+  return racers.filter(racer => racer.player === turn.player && racer.cell < finish && !turn.moved.includes(racer));
+ }
+
+ function startPlayerTurn(player) {
+  const firstTurnOnly = playerCount === 2 && racersPerRace > 1 && !game.hadTurn.has(player);
+  game.hadTurn.add(player);
+  turn = { player, moved: [], limit: firstTurnOnly ? 1 : racersPerRace, firstTurnOnly, choosing: false };
+  nextInTurn();
+ }
+
+ // 이번 차례에 움직일 선수를 정한다. 고를 선수가 하나뿐이면 바로 그 선수로.
+ function nextInTurn() {
+  const options = turnCandidates();
+  if (turn.moved.length >= turn.limit || options.length === 0) {
+   advancePlayer();
+   return;
+  }
+  if (options.length === 1) {
+   active = options[0];
+   turn.choosing = false;
+   refreshRace();
+   rollButton.focus();
+   return;
+  }
+  active = undefined;
+  turn.choosing = true;
+  refreshRace();
+  chooser.querySelector('button')?.focus();
+ }
+
+ function pickRacer(racer) {
+  if (!turn?.choosing || busy) return;
+  active = racer;
+  turn.choosing = false;
   refreshRace();
   rollButton.focus();
+ }
+
+ function advancePlayer() {
+  for (let offset = 1; offset <= playerCount; offset += 1) {
+   const player = (turn.player + offset) % playerCount;
+   if (racers.some(racer => racer.player === player && racer.cell < finish)) {
+    startPlayerTurn(player);
+    return;
+   }
+  }
+ }
+
+ function renderChooser() {
+  const show = game.phase === 'race' && Boolean(turn?.choosing) && !busy;
+  chooser.hidden = !show;
+  if (!show) return;
+  const prompt = turn.firstTurnOnly ? '첫 차례에는 한 선수만 움직입니다 · 움직일 선수:' : '먼저 움직일 선수:';
+  chooser.replaceChildren(html('span', 'chooser-note', prompt), ...turnCandidates().map(racer => {
+   const choice = button('', () => pickRacer(racer), 'chooser-button');
+   choice.style.setProperty('--player', racer.color);
+   choice.append(racerPortrait(racer.racer, racer.color, 'racer-token'), html('span', '', racer.name));
+   return choice;
+  }));
  }
 
  // 주사위 연출을 보여 준 뒤 이동한다. 테스트용 고정 눈이 7 이상이면 연출 없이 바로 이동.
@@ -727,19 +915,19 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
    busy = false;
    if (finishOrder.length >= Math.min(PLACE_POINTS.length, racers.length)) {
     active = undefined;
+    turn = undefined;
     refreshRace();
     turnLabel.textContent = '경주 종료 · ' + finishOrder.map((item, place) => (place + 1) + '등 ' + item.name).join(', ');
     later(endRace, 900);
     return;
    }
-   const index = racers.indexOf(racer);
-   active = [...racers.slice(index + 1), ...racers.slice(0, index + 1)].find(other => other.cell < finish);
+   turn.moved.push(racer);
+   active = undefined;
    overviewTimer = later(() => {
     overviewTimer = undefined;
     updateCamera();
    }, 800);
-   refreshRace();
-   rollButton.focus();
+   nextInTurn();
   }
 
   requestAnimationFrame(draw);
@@ -749,6 +937,7 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
  function endRace() {
   const points = game.hands.map(() => 0);
   finishOrder.forEach((racer, place) => { points[racer.player] += PLACE_POINTS[place] || 0; });
+  game.lastRace = racers.map(racer => ({ player: racer.player, cell: racer.cell, finished: finishOrder.includes(racer) }));
   game.roundScores.push(points);
   points.forEach((value, player) => { game.scores[player] += value; });
   game.phase = 'score';
@@ -815,6 +1004,13 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
  observePlayer.addEventListener('change', () => { layoutRacers(); updateCamera(); });
  // 진행 창은 버튼으로만 넘긴다(Esc 로 닫으면 진행이 멈추므로 막는다).
  phaseDialog.addEventListener('cancel', event => event.preventDefault());
+ const pageListeners = new AbortController();
+ document.addEventListener('keydown', event => { if (event.key === 'Escape') closeCardView(); }, { signal: pageListeners.signal });
+ document.addEventListener('pointerdown', event => {
+  if (cardView && !cardView.contains(event.target) && !event.target.closest('.racer-face')) closeCardView();
+ }, { signal: pageListeners.signal });
+ addEventListener('scroll', placeCardView, { passive: true, signal: pageListeners.signal });
+ addEventListener('resize', placeCardView, { signal: pageListeners.signal });
 
  preloadDice();
  renderRoster();
