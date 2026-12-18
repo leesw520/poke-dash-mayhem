@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <title>맵 샘플</title>
+ <link rel="stylesheet" href="/src/styles.css">
+ <style>
+  .map-sample{display:grid;gap:14px}
+  .map-nav{display:flex;flex-wrap:wrap;gap:8px}
+  .map-nav button[aria-pressed="true"]{background:var(--accent);color:#102522;border-color:var(--accent)}
+  #note{color:var(--muted)}
+ </style>
+</head>
+<body>
+ <div id="app" class="map-sample">
+  <header>
+   <h1>맵 샘플</h1>
+   <p id="note"></p>
+  </header>
+  <nav id="maps" class="map-nav" aria-label="맵"></nav>
+  <div class="board" id="board"></div>
+ </div>
+ <script type="module" src="/src/map-sample.js"></script>
+</body>
+</html>

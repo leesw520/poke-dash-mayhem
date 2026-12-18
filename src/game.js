@@ -2,124 +2,21 @@ import { assetUrl, imageAvailable, loadSprite, TEST_MODE } from './assets.js';
 import { showDie, rollDie, preloadDice } from './dice.js';
 import { RACE_COUNT } from './draft.js';
 import { html, button, playerName, boardName, isBot, shuffled, racerCard, racerPortrait, burst, PLAYER_COLORS, HUMAN } from './ui.js';
+import { MAP_POOL, mapById } from './data/maps.js';
+import { buildBoard } from './board.js';
+import { boardMarkup, paintBoard, svg } from './board-view.js';
 
 // 결승 순서별 점수. 앞에서부터 1등, 2등이며, 이 수만큼 결승에 들어오면 경주가 끝난다.
 const PLACE_POINTS = [3, 1];
-const svgNamespace = 'http://www.w3.org/2000/svg';
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // ---------- 게임판 모양 ----------
-const tileColors = ['#ebc883', '#cad59e', '#a8c8b9', '#e3ad96'];
-const side = 100;
-const lastColumn = 14;
-const bottomRow = 3;
-const firstColumn = 3;
-const numberedRoute = [
- ...Array.from({ length: lastColumn - firstColumn + 1 }, (_, index) => [firstColumn + index, 0]),
- ...Array.from({ length: bottomRow }, (_, index) => [lastColumn, index + 1]),
- ...Array.from({ length: lastColumn }, (_, index) => [lastColumn - 1 - index, bottomRow])
-];
-// 1번 칸 앞의 윗줄은 하나로 합쳐진 출발 칸이다.
-const startWidth = firstColumn * side;
-const route = [[firstColumn - 1, 0], ...numberedRoute, [0, 2]];
-const finish = route.length - 1;
-// 칸 번호별 그림. 적지 않은 칸은 일반 칸.
-const tileOverrides = {
- 1: { type: 'special', image: 'tiles/star-1.png' },
- 3: { type: 'special', image: 'tiles/forward-1.png' },
- [finish]: { image: 'tiles/finish.png' }
-};
-const mapTiles = route.map(([column, row], index) => ({
- index, column, row,
- label: index === 0 ? '출발' : index === finish ? '결승' : '',
- type: 'normal', image: '',
- ...tileOverrides[index]
-}));
-
-const boardMarkup = `
-<svg class="scene" viewBox="40 0 920 385" role="img" aria-label="출발점과 결승점이 분리된 직사각형 트랙과 선수 말">
- <defs>
-  <linearGradient id="surface" x2="1" y2="1"><stop stop-color="#e6edc9"/><stop offset="1" stop-color="#a5ba84"/></linearGradient>
-  <linearGradient id="base" x2="0" y2="1"><stop stop-color="#588b69"/><stop offset="1" stop-color="#173b32"/></linearGradient>
-  <g id="pawn-template">
-   <ellipse data-part="shadow" cx="3" cy="2" rx="17" ry="5" fill="#1b3a31" opacity=".36"/>
-   <ellipse class="pawn-glow pawn-glow-ring" cy="-2" rx="48" ry="17"/>
-   <g data-part="lift">
-    <g data-part="model">
-     <circle class="pawn-glow pawn-glow-halo" cy="-71" r="56"/>
-     <path d="M-37 -13v11a37 14 0 0 0 74 0v-11Z" fill="url(#base)"/>
-     <ellipse data-part="base" cy="-13" rx="37" ry="14" stroke="#cee2a9" stroke-width="2"/>
-     <path d="M-20 -13H20" stroke="#315d49" stroke-width="5" stroke-linecap="round"/>
-     <g data-part="token">
-      <circle data-part="token-circle" cy="-71" r="44" stroke="#fff9e4" stroke-width="6"/>
-      <text data-part="token-label" y="-54" text-anchor="middle" font-size="48" font-weight="800" fill="#fff9e4"></text>
-     </g>
-    </g>
-   </g>
-  </g>
- </defs>
- <path d="M56 293 866 320 942 152v13L866 333 56 306Z" fill="#426852"/>
- <path d="M866 320 942 152v13L866 333Z" fill="#25483e"/>
- <g transform="matrix(.54 .018 -.19 .42 132 125)">
-  <rect width="1500" height="400" fill="url(#surface)"/>
-  <rect x="98" y="98" width="1304" height="204" rx="16" fill="#b4ca93" stroke="#718e62" stroke-width="3"/>
-  <path d="M156 178Q271 141 422 175T679 158T963 175T1337 147M155 262Q279 218 437 250T685 240T969 260T1344 235" fill="none" stroke="#8fab78" stroke-width="4"/>
-  <text x="750" y="218" fill="#345642" text-anchor="middle" font-size="46" font-weight="800">숲속 달리기</text>
-  <g data-layer="tiles"></g>
- </g>
- <g data-layer="pawns"></g>
- <g data-layer="badges" aria-hidden="true" pointer-events="none"></g>
-</svg>`;
-
-function svg(tag, attributes, parent, text) {
- const node = document.createElementNS(svgNamespace, tag);
- for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
- if (text) node.textContent = text;
- parent?.append(node);
- return node;
-}
-
-function renderTile(tiles, { index, column, row, label, type, image }) {
- const x = index === 0 ? 0 : column * side;
- const y = row * side;
- const group = svg('g', { 'data-cell': index, 'data-type': type }, tiles);
- const bounds = {
-  x: x + 3, y: y + (index === 0 ? 14 : index === finish ? -59 : 3),
-  width: index === 0 ? startWidth - 6 : 94, height: index === 0 ? 77 : index === finish ? 156 : 94
- };
- const radius = bounds.width / 2;
- const archBase = bounds.y + radius;
- const shape = index === finish
-  ? { d: 'M' + bounds.x + ' ' + (bounds.y + bounds.height) + ' V' + archBase
-    + ' a' + radius + ' ' + radius + ' 0 0 1 ' + bounds.width + ' 0'
-    + ' V' + (bounds.y + bounds.height) + ' Z' }
-  : { ...bounds, rx: 9 };
- const shapeTag = index === finish ? 'path' : 'rect';
- svg(shapeTag, { ...shape, fill: index === 0 ? '#426e46' : index === finish ? '#284b43' : tileColors[index % tileColors.length] }, group);
- if (image) {
-  const clipId = 'tile-image-clip-' + index;
-  const clip = svg('clipPath', { id: clipId }, group);
-  svg(shapeTag, shape, clip);
-  svg('image', { ...bounds, href: assetUrl(image), 'clip-path': 'url(#' + clipId + ')', preserveAspectRatio: 'xMidYMid slice' }, group);
- }
- if (type === 'special') svg('rect', { ...bounds, rx: 9, fill: 'none', stroke: '#814cb2', 'stroke-width': 4 }, group);
- if (index === finish) {
-  group.setAttribute('aria-label', '결승 · 위쪽 1등, 아래쪽 2등');
-  svg('path', { ...shape, fill: 'none', stroke: '#f5efcf', 'stroke-width': 3 }, group);
-  return;
- }
- svg('text', {
-  class: (label ? 'track-endpoint' : 'track-number') + (image ? ' tile-number-on-image' : ''),
-  x: x + (index === 0 ? startWidth / 2 : 50), y: y + (label ? 82 : 60), 'text-anchor': 'middle',
-  'font-size': label ? 25 : 24, 'font-weight': 750,
-  fill: label || image ? '#fff9e4' : '#425b47'
- }, group, label ? (index === 0 ? label + ' →' : label) : String(index));
-}
+let board = buildBoard(MAP_POOL[0]);
 
 function project([column, row], offsetX = 50, offsetY = 50) {
- const x = column * side + offsetX;
- const y = row * side + offsetY;
+ const x = column * board.side + offsetX;
+ const y = row * board.side + offsetY;
  return [132 + .54 * x - .19 * y, 125 + .018 * x + .42 * y];
 }
 
@@ -164,15 +61,27 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
   testDice.append(new Option('무작위', ''), ...Array.from({ length: 12 }, (_, index) => new Option(String(index + 1))));
   label.append(testDice);
   $('.movement').append(label);
+  const mapLabel = html('label', 'test-dice', '맵 (테스트) ');
+  const mapPick = html('select');
+  mapPick.append(...MAP_POOL.map(map => new Option(map.name, map.id)));
+  mapPick.addEventListener('change', () => {
+   if (game.phase !== 'select' && game.phase !== 'reveal' && game.phase !== 'order') return;
+   game.map = mapById(mapPick.value);
+   board = buildBoard(game.map);
+   drawBoard();
+   refreshRace();
+  });
+  mapLabel.append(mapPick);
+  $('.movement').append(mapLabel);
  }
 
  const camera = $('.scene');
- const tiles = camera.querySelector('[data-layer="tiles"]');
  const pawnLayer = camera.querySelector('[data-layer="pawns"]');
  const occupancyBadges = camera.querySelector('[data-layer="badges"]');
  const template = camera.querySelector('#pawn-template');
- const fullBoardView = camera.getAttribute('viewBox');
- const [, , boardViewWidth, boardViewHeight] = fullBoardView.split(' ').map(Number);
+ let fullBoardView = camera.getAttribute('viewBox');
+ let boardViewWidth = 920;
+ let boardViewHeight = 385;
  const slider = $('.piece-size');
  const sizeValue = $('.piece-value');
  const rollButton = $('.roll-button');
@@ -186,12 +95,24 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
  const playerRoster = $('.player-roster');
  const phaseDialog = $('.phase-dialog');
  const phaseBody = $('.phase-body');
- mapTiles.forEach(tile => renderTile(tiles, tile));
-
  const game = {
   hands, used: hands.map(() => new Set()), scores: hands.map(() => 0), roundScores: [],
-  round: 0, picks: [], firstPlayer: 0, phase: 'select'
+  round: 0, picks: [], firstPlayer: 0, phase: 'select', usedMaps: new Set(), map: MAP_POOL[0]
  };
+
+ function drawBoard() {
+  fullBoardView = paintBoard(camera, board);
+  [, , boardViewWidth, boardViewHeight] = fullBoardView.split(' ').map(Number);
+ }
+
+ function chooseMap() {
+  const open = MAP_POOL.filter(map => !game.usedMaps.has(map.id));
+  const map = shuffled(open)[0];
+  game.usedMaps.add(map.id);
+  game.map = map;
+  board = buildBoard(map);
+  drawBoard();
+ }
  let racers = [];
  let active;
  let turn;
@@ -318,20 +239,20 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
 
  function restingPoint(racer, cell, group) {
   const slot = group.indexOf(racer);
-  if (cell === finish) {
+  if (cell === board.finish) {
    const recordedRank = finishOrder.indexOf(racer);
    const rank = recordedRank < 0 ? finishOrder.length : recordedRank;
-   if (rank === 0) return project(route[cell], 62, 12);
-   if (rank === 1) return project(route[cell], 66, 67);
-   return project(route[cell], 32, 83);
+   if (rank === 0) return project(board.route[cell], 62, 12);
+   if (rank === 1) return project(board.route[cell], 66, 67);
+   return project(board.route[cell], 32, 83);
   }
-  if (cell === 0) return project([0, route[cell][1]], startWidth * (slot + 1) / (group.length + 1), 58);
+  if (cell === 0) return project([board.route[0][0] - 2, board.route[0][1]], board.startWidth * (slot + 1) / (group.length + 1), 58);
   const slots = [[[50, 58]], [[35, 54], [67, 64]], [[29, 52], [51, 69], [73, 52]]];
-  return project(route[cell], ...slots[group.length - 1][slot]);
+  return project(board.route[cell], ...slots[group.length - 1][slot]);
  }
 
  function showOccupancyBadge(cell, hiddenCount) {
-  const [x, y] = project(cell === 0 ? [0, route[cell][1]] : route[cell], cell === 0 ? startWidth - 26 : 67, 82);
+  const [x, y] = project(cell === 0 ? [board.route[0][0] - 2, board.route[0][1]] : board.route[cell], cell === 0 ? board.startWidth - 26 : 67, 82);
   const badge = svg('g', { transform: 'translate(' + x + ' ' + y + ')' }, occupancyBadges);
   svg('rect', { x: -11, y: -7, width: 22, height: 14, rx: 5, fill: '#142522' }, badge);
   svg('text', { 'text-anchor': 'middle', y: 3.5, 'font-size': 10, 'font-weight': 750, fill: '#fff5ad' }, badge, '+' + hiddenCount);
@@ -447,7 +368,7 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
  function racerStatus(racer) {
   const rank = finishOrder.indexOf(racer);
   if (rank >= 0) return (rank + 1) + '위';
-  return racer.cell === 0 ? '출발' : racer.cell + ' / ' + finish + '칸';
+  return racer.cell === 0 ? '출발' : racer.cell + ' / ' + board.finish + '칸';
  }
 
  // 아래쪽 선수 표시: 플레이어마다 출전 수만큼 초상화를 둔다(일반 규칙 1명, 2선수 변형 2명).
@@ -491,7 +412,7 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
   if (active) turnLabel.textContent = boardName(active.player) + ' · ' + active.name + ' 차례';
   else if (game.phase === 'race' && turn?.choosing) turnLabel.textContent = boardName(turn.player) + ' 차례 · 움직일 선수를 고르세요';
   else turnLabel.textContent = game.phase === 'race' ? '경주 종료' : '경주 준비 중';
-  roundInfo.textContent = Math.min(game.round + 1, RACE_COUNT) + ' / ' + RACE_COUNT + '라운드';
+  roundInfo.textContent = Math.min(game.round + 1, RACE_COUNT) + ' / ' + RACE_COUNT + '라운드 · ' + board.map.name + ' · ' + board.finish + '칸';
   const turnPlayer = game.phase === 'race' ? turn?.player : undefined;
   rosterCards.forEach((card, player) => { card.dataset.active = String(turnPlayer === player); });
   for (const racer of racers) {
@@ -571,6 +492,7 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
  function beginRound() {
   game.phase = 'select';
   game.picks = [];
+  chooseMap();
   refreshRace();
   // 오토마는 남은 선수 중에서 무작위로 고른다.
   for (let player = 0; player < playerCount; player += 1) {
@@ -590,7 +512,7 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
   overlay.style.setProperty('--player', PLAYER_COLORS[player]);
   const head = html('div', 'pick-head');
   const title = html('h2');
-  title.append(html('span', '', (game.round + 1) + '라운드'), ' · 출전 선수 ' + racersPerRace + '명 고르기');
+  title.append(html('span', '', (game.round + 1) + '라운드 · ' + board.map.name), ' · 출전 선수 ' + racersPerRace + '명 고르기');
   const counter = html('p', 'pick-count');
   head.append(title, counter);
   const cards = html('div', 'pick-cards');
@@ -842,7 +764,7 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
  }
 
  function turnCandidates() {
-  return racers.filter(racer => racer.player === turn.player && racer.cell < finish && !turn.moved.includes(racer));
+  return racers.filter(racer => racer.player === turn.player && racer.cell < board.finish && !turn.moved.includes(racer));
  }
 
  function startPlayerTurn(player) {
@@ -894,7 +816,7 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
  function advancePlayer() {
   for (let offset = 1; offset <= playerCount; offset += 1) {
    const player = (turn.player + offset) % playerCount;
-   if (racers.some(racer => racer.player === player && racer.cell < finish)) {
+   if (racers.some(racer => racer.player === player && racer.cell < board.finish)) {
     startPlayerTurn(player);
     return;
    }
@@ -943,9 +865,9 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
  function moveCells(rolled) {
   clearOverview();
   const racer = active;
-  const steps = Math.min(rolled, finish - racer.cell);
+  const steps = Math.min(rolled, board.finish - racer.cell);
   const next = racer.cell + steps;
-  const path = route.slice(racer.cell, next + 1).map(cell => project(cell));
+  const path = board.route.slice(racer.cell, next + 1).map(cell => project(cell));
   path[0] = racer.point;
   moving = true;
   camera.classList.add('show-track-numbers');
@@ -991,7 +913,7 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
    racer.lift.classList.add('pawn-landing');
    if (rolled === 6) camera.classList.add('heavy-impact');
    racer.shadow.setAttribute('opacity', rolled === 6 ? .62 : .36);
-   turnLabel.textContent = '🎲 ' + rolled + ' · ' + (rolled === 6 ? '쿵! ' : '') + racer.name + (next === finish ? ' 결승 도착' : ' 도착 · ' + next + '칸');
+   turnLabel.textContent = '🎲 ' + rolled + ' · ' + (rolled === 6 ? '쿵! ' : '') + racer.name + (next === board.finish ? ' 결승 도착' : ' 도착 · ' + next + '칸');
    later(completeMove, 450);
   }
 
@@ -1000,7 +922,7 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
    camera.classList.remove('heavy-impact');
    racer.shadow.setAttribute('opacity', .36);
    racer.cell = next;
-   if (next === finish) finishOrder.push(racer);
+   if (next === board.finish) finishOrder.push(racer);
    moving = false;
    busy = false;
    if (finishOrder.length >= Math.min(PLACE_POINTS.length, racers.length)) {
@@ -1103,6 +1025,7 @@ export function gameScreen(option, hands, { onExit, onReplay }) {
  addEventListener('resize', placeCardView, { signal: pageListeners.signal });
 
  preloadDice();
+ drawBoard();
  renderRoster();
  refreshRace();
  // 화면이 붙은 뒤 첫 라운드를 시작한다.
